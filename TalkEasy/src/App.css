@@ -1,0 +1,188 @@
+
+
+.App {
+  margin: 0;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.Chat {
+    height: 100vh;
+    width: 100vw;
+}
+
+.signup {
+  background-color: white;
+  height: 60%;
+  width: 60%;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.heading{
+  margin-top: 2em;
+}
+
+.signup-form{
+  height: 40%;
+  width: 60%;
+  margin-top: 2em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+}
+
+.form-input{
+ height: 2.2em;
+ width: 50%;
+ padding-left: 6px;
+ outline: none;
+}
+
+.submit-btn{
+  height: 2em;
+  width: 20%;
+}
+
+/* Chat.css */
+
+.chat-container {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+}
+
+.sidebar {
+  width: 450px;
+  margin-left: 0px;
+  height: 100%;
+  border-right: 1px solid #ccc;
+  padding-left: 10px;
+  overflow-y: auto;
+  background-color: white;
+}
+
+.sidebar.no-scroll {
+  overflow-y: hidden;
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-evenly;
+  height: 60px;
+  padding-top: 15px;
+}
+
+.sidebar-header h3 {
+  margin: 5px;
+  font-size: 20px;
+}
+
+.sidebar-header button {
+  height: 40px;
+  width: 70px;
+  border-radius: 20px;
+}
+
+.chat-heading {
+  margin-top: 20px;
+  font-size: 20px;
+  font-stretch: extra-expanded;
+}
+
+.chat-user {
+  padding: 8px;
+  cursor: pointer;
+}
+
+.chat-user.active {
+  background-color: #eee;
+}
+
+.no-chat {
+  background-color: cornsilk;
+  flex: 1;
+  text-align: center;
+  align-content: center;
+  font-size: 40px;
+}
+
+.chat-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+  background-color: cornsilk;
+}
+
+.messages-section {
+  flex: 1;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.message-row {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.message-row.sender {
+  justify-content: flex-end;
+}
+
+.message-row.receiver {
+  justify-content: flex-start;
+}
+
+.message-bubble {
+  background-color: #eaeaea;
+  padding: 10px 14px;
+  border-radius: 16px;
+  max-width: 70%;
+  word-break: break-word;
+}
+
+.message-row.sender .message-bubble {
+  background-color: #dcf8c6;
+}
+
+.timestamp {
+  font-size: 0.75em;
+  text-align: right;
+}
+
+.message-input {
+  display: flex;
+  gap: 8px;
+  position: relative;
+}
+
+.message-input input {
+  flex: 1;
+  height: 50px;
+  border-radius: 26px;
+  padding: 12px;
+  border: 0;
+  outline: 0;
+  font-size: 15px;
+}
+
+.message-input button {
+  position: absolute;
+  right: 7px;
+  top: 5px;
+  border-radius: 26px;
+  height: 40px;
+  width: 40px;
+  font-size: 100%;
+  outline: none;
+  border: 0;
+}
