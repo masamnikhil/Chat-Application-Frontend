@@ -3,7 +3,10 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import AddFriend from './AddFriend.jsx';
 import { GrSend } from "react-icons/gr";
+import { SiImessage } from "react-icons/si";
 import '../App.css'
+import { useNavigate } from 'react-router-dom';
+
 
 const Chat = () => {
   const [connected, setConnected] = useState(false);
@@ -16,15 +19,17 @@ const Chat = () => {
   const stompClientRef = useRef(null);
   const [newUser, setNewuser] = useState(false);
   const [manualReceivers, setManualReceivers] = useState([]);
+  
+  const navigate = useNavigate();
 
   const connect = () => {
-    const socket = new SockJS(`http://localhost:8080/ws-talkeasy?userId=${senderId}`);
+    const socket = new SockJS(`http://localhost:8080/ws-chatsync?userId=${senderId}`);
     const client = new Client({
       webSocketFactory: () => socket,
       reconnectDelay: 5000,
-      debug: str => console.log(str),
+     // debug: str => console.log(str),
       onConnect: () => {
-        console.log('Connected');
+        //console.log('Connected');
         setConnected(true);
         client.subscribe('/user/queue/messages', (message) => {
           const msg = JSON.parse(message.body);
@@ -32,7 +37,7 @@ const Chat = () => {
         });
       },
       onStompError: (frame) => {
-        console.error('STOMP Error:', frame);
+         alert("Chat server down")
       },
     });
 
@@ -78,6 +83,8 @@ const Chat = () => {
     };
   }, [isReady]);
 
+  
+
   const renderMessage = (msg, i) => {
     const isSender = msg.senderId === senderId;
     const time = new Date(msg.timestamp || Date.now()).toLocaleTimeString();
@@ -120,12 +127,12 @@ const Chat = () => {
           <button onClick={handleAddFriend}>{!newUser ? "Add Friend" : "Back"}</button>
         </div>
         {newUser ? (
-          <AddFriend onAdd={handleFriendsList} />
+          <AddFriend onAdd={handleFriendsList} setUser = {setNewuser}/>
         ) : (
           <>
             <h4 className="chat-heading">Chats</h4>
             {senderList.length === 0 ? (
-              <p>No chats yet</p>
+              <p className='no-user'>No chats yet. Add a friend and say hello!</p>
             ) : (
               senderList.map(id => (
                 <div
@@ -143,7 +150,8 @@ const Chat = () => {
 
       {selectedSender === null ? (
         <div className="no-chat">
-          Select A Friend to Chat <br /> or <br /> Add Friend
+          <SiImessage className='logo'/> <br/>
+          Your messages will appear here, <br/> once you select a chat.
         </div>
       ) : (
         <div className="chat-panel">
