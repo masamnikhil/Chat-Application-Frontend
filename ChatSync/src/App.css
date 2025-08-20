@@ -114,10 +114,19 @@
 .chat-user {
   padding: 8px;
   cursor: pointer;
+  transition: background-color 0.2s ease;
+  margin-bottom: 5px;
+  height: 50px;
+  border-radius: 10px;
+  margin-right: 8px;
+}
+
+.chat-user:hover {
+  background-color: #f0f0f0; /* light gray */
 }
 
 .chat-user.active {
-  background-color: #eee;
+  background-color:darkgray;
 }
 
 .no-chat {
@@ -134,13 +143,16 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 10px;
-  background-color: cornsilk;
+  background-color:#2C3E50;
+  
 }
 
 .messages-section {
   flex: 1;
   overflow-y: auto;
   margin-bottom: 10px;
+  padding-left: 50px;
+  padding-right: 50px;
 }
 
 .message-row {
@@ -169,7 +181,7 @@
 }
 
 .timestamp {
-  font-size: 0.75em;
+  font-size: 0.6em;
   text-align: right;
 }
 

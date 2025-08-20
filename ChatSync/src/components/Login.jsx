@@ -68,7 +68,7 @@ export const Login = () => {
             onChange={handleChange}
             placeholder="Enter your password"
           />
-          <button onClick={() => setShowPassword(prev => !prev)} className='password-btn'>{showPassword ? <FaUnlock className='handle-password'/> : <FaLock className='handle-password'/>}</button>
+          <button  type="button" onClick={() => setShowPassword(prev => !prev)} className='password-btn'>{showPassword ? <FaUnlock className='handle-password'/> : <FaLock className='handle-password'/>}</button>
           </div>
         <button className = "submit-btn" type="submit">Login</button>
         <Link className='forgot-password'>Forgot Password?</Link>

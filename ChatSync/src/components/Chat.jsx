@@ -6,6 +6,10 @@ import { GrSend } from "react-icons/gr";
 import { SiImessage } from "react-icons/si";
 import '../App.css'
 import { useNavigate } from 'react-router-dom';
+import api from '../api.js';
+import {toast} from 'react-toastify'
+import { MdPersonAddAlt1 } from "react-icons/md";
+import { TiGroup } from "react-icons/ti";
 
 
 const Chat = () => {
@@ -14,20 +18,22 @@ const Chat = () => {
   const [input, setInput] = useState('');
   const [senderId, setSenderId] = useState('');
   const [isReady, setIsReady] = useState(false);
-  const [selectedSender, setSelectedSender] = useState(null);
+  const [selectedReceiver, setSelectedReceiver] = useState(null);
   const inputRef = useRef(null);
   const stompClientRef = useRef(null);
   const [newUser, setNewuser] = useState(false);
-  const [manualReceivers, setManualReceivers] = useState([]);
+  const [friends, setFriends] = useState([]);
   
-  const navigate = useNavigate();
 
   const connect = () => {
-    const socket = new SockJS(`http://localhost:8080/ws-chatsync?userId=${senderId}`);
+    const socket = new SockJS("http://localhost:8080/ws-chatsync");
     const client = new Client({
       webSocketFactory: () => socket,
       reconnectDelay: 5000,
      // debug: str => console.log(str),
+     connectHeaders: {
+      Authorization: `Bearer ${localStorage.getItem("token")}`,
+      },
       onConnect: () => {
         //console.log('Connected');
         setConnected(true);
@@ -46,11 +52,11 @@ const Chat = () => {
   };
 
   const sendMessage = () => {
-    if (!selectedSender || !input) return;
+    if (!selectedReceiver || !input) return;
 
     const message = {
       senderId,
-      receiverId: selectedSender,
+      receiverId: selectedReceiver,
       content: input,
     };
 
@@ -68,8 +74,43 @@ const Chat = () => {
     }
   };
 
+  const getUserChat = (receiver) => {
+
+    api.get(`chat/getuserchat?sender=${localStorage.getItem("username")}&receiver=${receiver}`, 
+      {validateStatus: status => (status >= 200 && status < 300) || status === 404}
+    ).then(res => {
+      if(res.status === 200){
+        setMessages(prev => [...prev, res.data]);
+      }
+      if(res.status === 404){
+        toast.info(res.data);
+      }
+    }).catch(e => console.log(e));
+  }
+
+  const getFriends = () => {
+    api.get(`friend/getfriends?username=${localStorage.getItem("username")}`, 
+    {validateStatus: status => (status >= 200 && status < 300) || status === 404}
+    )
+    .then(res => 
+    {
+      if(res.status === 200){
+        setFriends(res.data);
+        toast.success("Friends fetched successfully!");
+      }
+      if(res.status === 204){
+        toast.info("No Friends, Add a Friend");
+      }
+    }
+    ). catch(e => {
+        toast.error("something went wrong")
+      }
+    )
+  }
+
   useEffect(() => {
     setSenderId(localStorage.getItem("username"))
+    getFriends();
     setIsReady(true);
   }, [])
 
@@ -99,21 +140,13 @@ const Chat = () => {
     );
   };
 
-  const messageSenders = messages.map(msg => msg.senderId).filter(id => id !== senderId);
-  const uniqueManualReceivers = manualReceivers.filter(id => !messageSenders.includes(id));
-  const senderList = Array.from(new Set([...messageSenders, ...uniqueManualReceivers]));
 
   const filteredMessages = messages.filter(
     msg =>
-      (msg.senderId === selectedSender && msg.receiverId === senderId) ||
-      (msg.senderId === senderId && msg.receiverId === selectedSender)
+      (msg.senderId === selectedReceiver && msg.receiverId === senderId) ||
+      (msg.senderId === senderId && msg.receiverId === selectedReceiver)
   );
 
-  const handleFriendsList = (newReceiver) => {
-    if (!manualReceivers.includes(newReceiver) && newReceiver !== senderId) {
-      setManualReceivers(prev => [...prev, newReceiver]);
-    }
-  }
 
   const handleAddFriend = () => {
     setNewuser(prev => !prev);
@@ -123,24 +156,34 @@ const Chat = () => {
     <div className="chat-container">
       <div className={`sidebar ${newUser ? 'no-scroll' : ''}`}>
         <div className="sidebar-header">
-          <h3>TalkEasy</h3>
-          <button onClick={handleAddFriend}>{!newUser ? "Add Friend" : "Back"}</button>
+          <h3>ChatEasy</h3>
+          <button style={{
+            fontSize: "1.5em",
+            padding: "2px"
+          }}
+          onClick={handleAddFriend}>{!newUser ? <MdPersonAddAlt1/> : "Back"}</button>
+          <button style={{
+            fontSize: "1.5em",
+            padding: "2px"
+          }}><TiGroup/></button>
         </div>
         {newUser ? (
-          <AddFriend onAdd={handleFriendsList} setUser = {setNewuser}/>
+          <AddFriend onAdd={getFriends} setUser = {setNewuser}/>
         ) : (
           <>
             <h4 className="chat-heading">Chats</h4>
-            {senderList.length === 0 ? (
-              <p className='no-user'>No chats yet. Add a friend and say hello!</p>
+            {friends.length === 0 ? (
+              <p className='no-user'>No Friends, add a friend to chat</p>
             ) : (
-              senderList.map(id => (
+              friends.map(id => (
                 <div
-                  key={id}
-                  className={`chat-user ${selectedSender === id ? 'active' : ''}`}
-                  onClick={() => setSelectedSender(id)}
+                  key={id.username}
+                  className={`chat-user ${selectedReceiver === id.username ? 'active' : ''}`}
+                  onClick={() => {setSelectedReceiver(id.username)
+                    getUserChat(id.username);
+                  }}
                 >
-                  {id}
+                  {id.name}
                 </div>
               ))
             )}
@@ -148,7 +191,7 @@ const Chat = () => {
         )}
       </div>
 
-      {selectedSender === null ? (
+      {selectedReceiver === null ? (
         <div className="no-chat">
           <SiImessage className='logo'/> <br/>
           Your messages will appear here, <br/> once you select a chat.
@@ -156,7 +199,7 @@ const Chat = () => {
       ) : (
         <div className="chat-panel">
           <div className="messages-section">
-            <h4>Chat with: <span>{selectedSender}</span></h4>
+            <h4>Chat with: <span>{selectedReceiver}</span></h4>
             {filteredMessages.map(renderMessage)}
           </div>
           <div className="message-input">
@@ -166,9 +209,9 @@ const Chat = () => {
               value={input}
               onChange={e => setInput(e.target.value)}
               placeholder="Type your message..."
-              disabled={!selectedSender}
+              disabled={!selectedReceiver}
             />
-            <button onClick={sendMessage} disabled={!selectedSender}>
+            <button onClick={sendMessage} disabled={!selectedReceiver}>
               <GrSend />
             </button>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import '../App.css'
 import api from "../api.js";
+import { toast } from "react-toastify";
 
 const AddFriend = ({onAdd, setUser }) => {
   const [friendUsername, SetfriendUsername] = useState('');
@@ -12,14 +13,22 @@ const AddFriend = ({onAdd, setUser }) => {
       const formData = new FormData();
       formData.append("username", username);
       formData.append("friendUsername", friendUsername);
-      const response = api.post("/friend/addfriend", formData)
+      const response = api.post("/friend/addfriend", formData, { headers : {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+    )
                            .then(res => {
                             if(res.status === 201){
                                  setMessage(res.data);
                                  setTimeout(() => setUser(prev => !prev, 2000));
+                                 onAdd();
+                                 toast.success("Friend added Successfully");
                             }
                            })
-                           .catch(e => console.log(e));
+                           .catch(err => {
+                            
+                           });
       
     }
 
