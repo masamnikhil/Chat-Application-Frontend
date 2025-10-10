@@ -1,151 +1,384 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
-import AddFriend from './AddFriend.jsx';
+import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { GrSend } from "react-icons/gr";
 import { SiImessage } from "react-icons/si";
+import { format, isToday, isYesterday } from 'date-fns'
+import { v4 as uuidv4 } from "uuid";
 import '../App.css'
-import { useNavigate } from 'react-router-dom';
 import api from '../api.js';
-import {toast} from 'react-toastify'
 import { MdPersonAddAlt1 } from "react-icons/md";
 import { TiGroup } from "react-icons/ti";
-
+import { formatDate } from '../Utils.js';
+import Profile from './Profile.jsx';
+import NewGroup from './NewGroup.jsx';
+import NewChat from './NewChat.jsx';
+import { Logout } from '../api.js';
+import { useStomp } from './useStomp.jsx';
+import { MessageStatusIcon } from './StatusIcon.jsx';
 
 const Chat = () => {
-  const [connected, setConnected] = useState(false);
+
+  let lastDate = null;
+  
+  const [messagesCache, setMessagesCache] = useState({}); 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [senderId, setSenderId] = useState('');
-  const [isReady, setIsReady] = useState(false);
-  const [selectedReceiver, setSelectedReceiver] = useState(null);
   const inputRef = useRef(null);
-  const stompClientRef = useRef(null);
+  const[selectedReceiver, setSelectedReceiver] = useState(null);
   const [newUser, setNewuser] = useState(false);
   const [friends, setFriends] = useState([]);
+  const messagesEndRef = useRef(null);
+  const isLoadingChat = useRef(false);
+  const messagesContainerRef = useRef(null);
+  const[chats, setChats] = useState(false)
+  const[groupChats, setGroupChats] = useState([]);
+  const[profile, setProfile] = useState(null);
+  const[friendProfile, setFriendProfile] = useState(null);
+  const[openProfile, setOpenProfile] = useState(false);
+  const[createGroup, setCreateGroup] = useState(false);
+  const[isGroupDropdownOpen, setIsGroupDropdownOpen] = useState(false);
+  const selectedReceiverRef = useRef(null);
   
+  
+ const onMessage = useCallback(async ({ user, messages, status, deliveredAt, readAt }) => {
+  // Ensure messages is always an array
+  const msgs = Array.isArray(messages) ? messages : [messages];
 
-  const connect = () => {
-    const socket = new SockJS("http://localhost:8080/ws-chatsync");
-    const client = new Client({
-      webSocketFactory: () => socket,
-      reconnectDelay: 5000,
-     // debug: str => console.log(str),
-     connectHeaders: {
-      Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      onConnect: () => {
-        //console.log('Connected');
-        setConnected(true);
-        client.subscribe('/user/queue/messages', (message) => {
-          const msg = JSON.parse(message.body);
-          setMessages(prev => [...prev, msg]);
-        });
-      },
-      onStompError: (frame) => {
-         alert("Chat server down")
-      },
-    });
+  //Update messagesCache with duplicate check
+  setMessagesCache(prev => {
+    const all = { ...prev };
+    const userMsgs = all[user] || [];
 
-    client.activate();
-    stompClientRef.current = client;
-  };
+    // Filter out duplicates
+    const newMsgs = msgs.filter(msg =>
+      !userMsgs.some(existing => existing.id === msg.id || existing.tempId === msg.tempId)
+    );
 
-  const sendMessage = () => {
-    if (!selectedReceiver || !input) return;
+    all[user] = [
+      ...userMsgs,
+      ...newMsgs.map(msg => ({
+        ...msg,
+        status,
+        deliveredAt: deliveredAt ?? msg.deliveredAt,
+        readAt: readAt ?? msg.readAt
+      }))
+    ];
+    return all;
+  });
 
-    const message = {
-      senderId,
-      receiverId: selectedReceiver,
-      content: input,
-    };
-
-    if (stompClientRef.current && connected) {
-      stompClientRef.current.publish({
-        destination: '/app/send',
-        body: JSON.stringify(message),
-      });
-
-      setMessages(prev => [...prev, message]);
-      setInput('');
-      inputRef.current?.focus();
-    } else {
-      console.error('STOMP client is not connected');
-    }
-  };
-
-  const getUserChat = (receiver) => {
-
-    api.get(`chat/getuserchat?sender=${localStorage.getItem("username")}&receiver=${receiver}`, 
-      {validateStatus: status => (status >= 200 && status < 300) || status === 404}
-    ).then(res => {
-      if(res.status === 200){
-        setMessages(prev => [...prev, res.data]);
-      }
-      if(res.status === 404){
-        toast.info(res.data);
-      }
-    }).catch(e => console.log(e));
+  // 2️⃣ Update friends list
+  let name;
+  const exists = friends.some(friend => friend.id === user);
+  if (!exists) {
+    await api.get(`/auth/${user}`)
+      .then(res => {
+        if (res.status === 200) name = res.data;
+      })
+      .catch(e => console.log(e));
   }
 
-  const getFriends = () => {
-    api.get(`friend/getfriends?username=${localStorage.getItem("username")}`, 
-    {validateStatus: status => (status >= 200 && status < 300) || status === 404}
+  setFriends(prev => {
+    const existingIndex = prev.findIndex(chat => chat.id === user);
+    if (existingIndex === -1) {
+      // New chat
+      return [
+        {
+          id: user,
+          name,
+          content: msgs[msgs.length - 1].content,
+          timestamp: msgs[msgs.length - 1].timestamp,
+          status
+        },
+        ...prev
+      ];
+    } else {
+      // Update existing chat
+      const updatedChat = {
+        ...prev[existingIndex],
+        content: msgs[msgs.length - 1].content,
+        timestamp: msgs[msgs.length - 1].timestamp,
+        status
+      };
+      const newList = prev.filter(chat => chat.id !== user);
+      return [updatedChat, ...newList];
+    }
+  });
+
+  // 3️⃣ Update messages state if currently viewing this conversation with duplicate check
+  if (user === selectedReceiverRef.current) {
+    setMessages(prev => {
+      const newMsgs = msgs.filter(msg =>
+        !prev.some(existing => existing.id === msg.id || existing.tempId === msg.tempId)
+      );
+      return [
+        ...prev,
+        ...newMsgs.map(msg => ({
+          ...msg,
+          status,
+          deliveredAt: deliveredAt ?? msg.deliveredAt,
+          readAt: readAt ?? msg.readAt
+        }))
+      ];
+    });
+  }
+}, [setMessagesCache, friends, selectedReceiverRef]);
+
+
+
+
+// useEffect(() => {
+//     if (!selectedReceiver) return;
+
+//     // Load messages from cache for the selected receiver
+//     const cachedMessages = messagesCache[selectedReceiver] || [];
+//     setMessages(cachedMessages);
+
+//     // Send READ receipt for this conversation
+//     const unreadMessages = cachedMessages.filter(
+//       msg => msg.status === "DELIVERED" && msg.senderId === selectedReceiver
+//     );
+
+//     if (unreadMessages.length > 0) {
+//       const messageIds = unreadMessages.map(msg => msg.id);
+//       stompClient.send(
+//         `/app/read`,
+//         {},
+//         JSON.stringify({ sender: selectedReceiver, readerId: senderId, messageIds })
+//       );
+//     }
+//   }, [selectedReceiver]);
+
+
+ const handleStatusUpdate = (ack) => {
+  console.log("Status ACK received:", ack);
+
+  const updateMessagesArray = (messages) =>
+    messages.map((m) => {
+      let isMatch = false;
+
+      if (ack.status === "SENT" && ack.tempId) {
+        // Match using tempId for SENT
+        isMatch = m.tempId === ack.tempId;
+      } else if (ack.messageId) {
+        // Match single message by messageId
+        isMatch = m.id === ack.messageId; // double equals to handle number/string
+      } else if (ack.messageIds?.includes(m.id)) {
+        // Match batch messages by messageIds
+        isMatch = true;
+      }
+
+      if (isMatch) {
+        return {
+          ...m,
+          id : ack.messageId || m.id,
+          status: ack.status,
+          deliveredAt: ack.deliveredAt ?? m.deliveredAt,
+          readAt: ack.readAt ?? m.readAt,
+        };
+      }
+
+      return m;
+    });
+
+  // Update messages cache
+  setMessagesCache((prev) => {
+    const all = { ...prev };
+    const userMsgs = all[ack.receiverId] || [];
+    all[ack.receiverId] = updateMessagesArray(userMsgs);
+    return all;
+  });
+
+  // Update current chat if open
+  if (ack.receiverId === selectedReceiverRef.current) {
+    setMessages((prev) => updateMessagesArray(prev));
+  }
+};
+
+
+
+
+  const { connected, sendMessage  } = useStomp(onMessage, setMessagesCache, handleStatusUpdate, selectedReceiverRef);
+
+  useEffect(() => {
+  selectedReceiverRef.current = selectedReceiver;
+}, [selectedReceiver]);
+
+  const handleSend = (receiver) => {
+  if (!input.trim()) return;
+  const tempId = uuidv4();
+  const newMessage = { tempId, senderId, content: input.trim(), receiverId : receiver, timestamp : Date.now(), status : 'PENDING' };
+    setMessagesCache(prev => ({
+    ...prev,
+    [receiver]: [...(prev[receiver] || []), newMessage],
+  }));
+
+  if (receiver === selectedReceiverRef.current) {
+    setMessages(prev => [...prev, newMessage]);
+  }
+
+  try {
+    sendMessage("/app/send", newMessage, tempId);
+
+  } catch (err) {
+    console.error("Message queued for retry:", err);
+  }
+
+  setInput("");
+};
+
+  const getUserChat = (receiverId) => {
+
+      if (messagesCache[receiverId]) {
+        setMessages(messagesCache[receiverId]);
+        return;
+      }
+
+      api.get(`chat/userchat?senderId=${senderId}&receiverId=${receiverId}`, 
+      ).then(res => {
+        if(res.status === 200){
+          const chatMessages = res.data;
+          setMessagesCache(prev => ({ ...prev, [receiverId]: chatMessages }));
+          setMessages(chatMessages);
+        }
+      }).catch(e => console.log(e));
+    }
+
+    //console.log(messagesCache);
+
+  const getUserGroups = () =>  {
+
+          if(groupChats.length > 0)
+            return;
+
+      api.get(`/group/getgroups?username=${senderId}`)
+      .then(res => {
+        if(res.status === 200){
+          setGroupChats(res.data);
+        }
+      }).catch(err => console.log(err))
+  }
+
+  const getFriends = (userId) => {
+    api.get(`chat/conversations?senderId=${userId}`, 
+
     )
     .then(res => 
     {
       if(res.status === 200){
-        setFriends(res.data);
-        toast.success("Friends fetched successfully!");
-      }
-      if(res.status === 204){
-        toast.info("No Friends, Add a Friend");
+        setFriends(res.data || []);
       }
     }
     ). catch(e => {
-        toast.error("something went wrong")
+        console.log(e);
       }
     )
   }
 
   useEffect(() => {
-    setSenderId(localStorage.getItem("username"))
-    getFriends();
-    setIsReady(true);
-  }, [])
+  if (selectedReceiver !== null) {
+    isLoadingChat.current = true; 
+    getUserChat(selectedReceiver);
+  }
+}, [selectedReceiver]);
+
+// console.log(messagesCache);
+// console.log(messages);
+
+  useLayoutEffect(() => {
+  if (!messagesContainerRef.current || messages.length === 0) return;
+  const container = messagesContainerRef.current;
+
+  if (isLoadingChat.current) {
+    
+    container.style.scrollBehavior = "auto";
+    container.scrollTop = container.scrollHeight;
+    isLoadingChat.current = false;
+
+
+    requestAnimationFrame(() => {
+      container.style.scrollBehavior = "smooth";
+    });
+  } else {
+    
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
+}, [messages]);
+
 
   useEffect(() => {
-    if (isReady) connect();
+    setSenderId(localStorage.getItem("userKey"))
+    getFriends(localStorage.getItem("userKey"));
+  }, [])
 
-    return () => {
-      if (stompClientRef.current?.connected) {
-        stompClientRef.current.deactivate();
-      }
-    };
-  }, [isReady]);
-
+  const getUserProfile = (senderId) => {
+     
+        api.get(`/auth/profile?username=${senderId}`)
+        .then(res => {
+          if(res.status === 200)
+          setFriendProfile(res.data)
+        console.log(res.data)
+        })
+        .catch(e => console.log(err))
+  }
   
-
+  //console.log(messages)
   const renderMessage = (msg, i) => {
     const isSender = msg.senderId === senderId;
-    const time = new Date(msg.timestamp || Date.now()).toLocaleTimeString();
+    const msgDate = new Date(msg.timestamp);
+    const msgDateStr = format(msgDate, "yyyy-MM-dd");
+
+    let dateLabel = null;
+    if(lastDate !== msgDateStr){
+      if(isToday(msgDate))
+        dateLabel = "Today";
+      else if(isYesterday(msgDate))
+        dateLabel = "Yesterday";
+      else
+        dateLabel = format(msgDate, "dd MMM yyyy")
+      lastDate = msgDateStr;
+    }
+
 
     return (
-      <div key={i} className={`message-row ${isSender ? 'sender' : 'receiver'}`}>
-        <div className="message-bubble">
-          <strong>{isSender ? 'You' : msg.senderId}</strong>: {msg.content}
-          <div className="timestamp">{time}</div>
+      <div key={i}>
+        {dateLabel && (
+          <div style={{
+            textAlign: "center",
+            margin: "8px"
+          }}>
+            <span style={{
+              background: "#fafafa",
+              padding: '4px',
+              borderRadius: '6px',
+              color: "#1a1a1a"
+            }}>{dateLabel}</span>
+          </div>
+        )}
+          <div className={`message-row ${isSender ? 'sender' : 'receiver'}`}>
+          <div className="message-bubble"
+           title={
+                isSender
+                  ? `Delivered: ${
+                      msg.deliveredAt ? format(new Date(msg.deliveredAt), "PPpp") : "—"
+                    }\nRead: ${
+                      msg.readAt ? format(new Date(msg.readAt), "PPpp") : "—"
+                    }`
+                  : ""}>
+            <span>{msg.content}</span>
+            <div className="time-status">
+              <span className="timestamp">{format(msgDate, "hh:mm a")}</span>
+              {isSender && <MessageStatusIcon status={msg.status}/>}
+            </div>
+          </div>
         </div>
       </div>
     );
   };
-
-
-  const filteredMessages = messages.filter(
-    msg =>
-      (msg.senderId === selectedReceiver && msg.receiverId === senderId) ||
-      (msg.senderId === senderId && msg.receiverId === selectedReceiver)
-  );
+  
+  const getUserName = (userId) => {
+    const user = friends.find(friend => friend.id === userId);
+    return user ? user.name : userId; // fallback to id if not found
+  };
 
 
   const handleAddFriend = () => {
@@ -154,9 +387,13 @@ const Chat = () => {
 
   return (
     <div className="chat-container">
-      <div className={`sidebar ${newUser ? 'no-scroll' : ''}`}>
+      <div className='options'>
+        <span style={{color: 'white'}}>{localStorage.getItem("username")}</span>
+        <button onClick={Logout}>Logout</button>
+      </div>
+      { createGroup ? <NewGroup navigateBack = {setCreateGroup}/> : newUser ? <NewChat  setUser = {setNewuser} setFriends = {setFriends} friends={friends} setSelectedReceiver = {setSelectedReceiver} /> : <div className={`sidebar ${newUser ? 'no-scroll' : ''}`}>
         <div className="sidebar-header">
-          <h3>ChatEasy</h3>
+          <h3>ChatSync</h3>
           <button style={{
             fontSize: "1.5em",
             padding: "2px"
@@ -164,33 +401,69 @@ const Chat = () => {
           onClick={handleAddFriend}>{!newUser ? <MdPersonAddAlt1/> : "Back"}</button>
           <button style={{
             fontSize: "1.5em",
-            padding: "2px"
-          }}><TiGroup/></button>
+            padding: "2px" 
+          }} 
+          onClick={() => setIsGroupDropdownOpen(true)}
+          ><TiGroup/></button>
+              {isGroupDropdownOpen && (
+                  <div className="group-dropdown">
+                    <button onClick={() => {
+                      setCreateGroup(true); 
+                      setIsGroupDropdownOpen(false)}}>Create Group</button>
+                    <button>Join Group</button>
+                  </div>
+              )}
         </div>
-        {newUser ? (
-          <AddFriend onAdd={getFriends} setUser = {setNewuser}/>
-        ) : (
-          <>
-            <h4 className="chat-heading">Chats</h4>
-            {friends.length === 0 ? (
+          <div className='sections'>
+            <span className="chat-heading" onClick={() => setChats(false)}>Chats</span>
+            <span className='chat-heading' onClick={() => {
+              setChats(true) 
+              getUserGroups();
+            }}>Groups</span>
+          </div>
+            {!chats ? (friends.length === 0 ? (
               <p className='no-user'>No Friends, add a friend to chat</p>
             ) : (
-              friends.map(id => (
+              friends.map(friend => (
                 <div
-                  key={id.username}
-                  className={`chat-user ${selectedReceiver === id.username ? 'active' : ''}`}
-                  onClick={() => {setSelectedReceiver(id.username)
-                    getUserChat(id.username);
+                  key={friend.id}
+                  className={`chat-user ${selectedReceiver === friend.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelectedReceiver(friend.id);
+                    getUserChat(friend.id);
                   }}
                 >
-                  {id.name}
-                </div>
-              ))
-            )}
-          </>
-        )}
+                  <span className='friend-name'>{friend.name}</span>
+                  <span className='message-date'>{friend.timestamp ? format(friend.timestamp, "dd-MMM-yyyy") : ""}</span>
+                  <p className="last-message">
+                    {friend.content ? friend.content : "No messages yet"}
+                  </p>
+                  </div> ))
+              )) : groupChats.length === 0 ? (
+    <p className="no-user">No Groups, create or join one</p>
+  ) : (
+    groupChats.map(group => (
+      <div
+        key={group.id}
+        className={`chat-user ${selectedReceiver === group.id ? 'active' : ''}`}
+        onClick={() => {
+          setSelectedReceiver(group.id);
+          //getGroupChat(group.id);
+        }}
+      >
+        <span className="friend-name">{group.name}</span>
+        <span className="message-date">
+          {group.timestamp ? format(group.timestamp, "dd-MMM-yyyy") : ""}
+        </span>
+        <p className="last-message">
+          {group.lastMessage ? group.lastMessage : "No messages yet"}
+        </p>
       </div>
-
+    ))
+  )}
+    </div>
+    }
+      
       {selectedReceiver === null ? (
         <div className="no-chat">
           <SiImessage className='logo'/> <br/>
@@ -198,9 +471,17 @@ const Chat = () => {
         </div>
       ) : (
         <div className="chat-panel">
-          <div className="messages-section">
-            <h4>Chat with: <span>{selectedReceiver}</span></h4>
-            {filteredMessages.map(renderMessage)}
+          {openProfile && <Profile profile = {friendProfile} openProfile = {openProfile}/>}
+          <h4 className='chat-header' onClick={() => { 
+            getUserProfile(selectedReceiver)
+            setOpenProfile(prev => !prev)
+            }}>Chat with: <span>{getUserName(selectedReceiver)}</span></h4>
+          <div className="messages-section" 
+          ref={messagesContainerRef}
+           onClick={() => setOpenProfile(false)}
+          >
+            {messages.length > 0 && messages.map(renderMessage)}
+            <div ref={messagesEndRef} />
           </div>
           <div className="message-input">
             <input
@@ -210,12 +491,16 @@ const Chat = () => {
               onChange={e => setInput(e.target.value)}
               placeholder="Type your message..."
               disabled={!selectedReceiver}
+              onKeyDown = {(e) => {
+              if(e.key === 'Enter')
+                handleSend(selectedReceiver);
+            }}
             />
-            <button onClick={sendMessage} disabled={!selectedReceiver}>
+            <button onClick={() => handleSend(selectedReceiver)}  disabled={!selectedReceiver}>
               <GrSend />
             </button>
           </div>
-        </div>
+          </div>
       )}
     </div>
   );

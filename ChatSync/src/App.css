@@ -3,14 +3,15 @@
   height: 100vh;
   width: 100vw;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
 }
 
-.Chat {
-    height: 100vh;
-    width: 100vw;
-}
+
+
+/* .........................................SignUp.jsx.............................................. */
+
 
 .signup {
   background-color: white;
@@ -66,6 +67,14 @@
   color: white;
 }
 
+/* .........................................Chat.jsx.............................................. */
+
+
+.Chat {
+    height: 100vh;
+    width: 100vw;
+}
+
 
 .chat-container {
   display: flex;
@@ -73,15 +82,22 @@
   height: 100vh;
 }
 
+.options {
+  height: 100%;
+  width: 4rem;
+}
+
 .sidebar {
   width: 450px;
-  margin-left: 0px;
+  /* margin-left: 0px; */
   height: 100%;
   border-right: 1px solid #ccc;
   padding-left: 10px;
   overflow-y: auto;
   background-color: white;
 }
+
+
 
 .sidebar.no-scroll {
   overflow-y: hidden;
@@ -92,6 +108,21 @@
   justify-content: space-evenly;
   height: 60px;
   padding-top: 15px;
+  position: relative;
+}
+
+.group-dropdown {
+  position: absolute;
+  top: 50px; 
+  right: 0;
+  background-color: white;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px;
 }
 
 .sidebar-header h3 {
@@ -105,20 +136,56 @@
   border-radius: 20px;
 }
 
+.sections{
+  margin-bottom: 2rem;
+  margin-top: 2rem;
+}
+
 .chat-heading {
-  margin-top: 20px;
-  font-size: 20px;
+  margin-right: 1rem;
   font-stretch: extra-expanded;
+  font-size: 1.1rem;
+  background-color: #ccc;
+  border-radius: 3rem;
+  padding: 0.5rem;
+  cursor: pointer;
 }
 
 .chat-user {
-  padding: 8px;
+  padding: 12px;
   cursor: pointer;
   transition: background-color 0.2s ease;
   margin-bottom: 5px;
-  height: 50px;
+  height: 4rem;
   border-radius: 10px;
-  margin-right: 8px;
+  margin-right: 1.2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.friend-name{
+  font-weight: bold;
+  font-size: 1.1rem;
+  max-width: 70%; /* prevent overlapping date */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.last-message{
+ font-size: 0.9rem;
+  color: #302424;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 70%;  
+  line-height: 1.3rem;
+}
+
+.message-date{
+  position: absolute;
+  right: 1rem;
+  font-size: 0.9rem;
 }
 
 .chat-user:hover {
@@ -142,20 +209,40 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px;
-  background-color:#2C3E50;
-  
+  /* padding: 10px; */
+  padding-top: 0px;
+  background-color:#2d3748;
+  overflow: hidden;
 }
 
 .messages-section {
   flex: 1;
   overflow-y: auto;
   margin-bottom: 10px;
-  padding-left: 50px;
-  padding-right: 50px;
+  padding-left: 5rem;
+  padding-right: 5rem; 
+  scroll-behavior: smooth;
 }
 
-.message-row {
+.messages-section::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+
+.chat-header {
+  position: sticky;
+  top: 0;
+  background-color: #b1b5b9; /* same as chat-panel */
+  color: white;
+  padding: 10px;
+  z-index: 10;
+  margin-bottom: 20px;
+  margin-top: 0;
+  height: 3.5rem;
+}
+
+
+
+.message-row { 
   display: flex;
   margin-bottom: 8px;
 }
@@ -168,12 +255,26 @@
   justify-content: flex-start;
 }
 
-.message-bubble {
+/* .message-bubble {
+  position: relative;
   background-color: #eaeaea;
   padding: 10px 14px;
   border-radius: 16px;
-  max-width: 70%;
+  max-width: 60%;
+  min-height: 4rem;
   word-break: break-word;
+}
+
+.status-icon {
+  position: absolute;
+  left: 1rem;
+  top: 2rem;
+  
+  font-size: 0.8rem;
+}
+
+.message-bubble span {
+   padding-right: 2.2rem;
 }
 
 .message-row.sender .message-bubble {
@@ -181,14 +282,21 @@
 }
 
 .timestamp {
+  position: absolute;
   font-size: 0.6em;
-  text-align: right;
+  right: 1.5rem;
+  bottom: 1.1rem;
 }
+
+.message-bubble .timestamp {
+   padding-right: 0;
+}  */
 
 .message-input {
   display: flex;
   gap: 8px;
   position: relative;
+  padding: 10px;
 }
 
 .message-input input {
@@ -203,15 +311,70 @@
 
 .message-input button {
   position: absolute;
-  right: 7px;
-  top: 5px;
+  right: 14px;
+  top: 15px;
   border-radius: 26px;
   height: 40px;
   width: 40px;
   font-size: 100%;
   outline: none;
   border: 0;
+  background-color: #006ae1;
 }
+
+.message-bubble {
+  position: relative;
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #e3f2fd; /* sender bubble */
+  display: flex;
+  color: #2d3748;
+  flex-direction: column;
+  word-break: break-word; 
+  cursor: pointer;/* wrap long text */
+}
+
+/* .message-row.sender .message-bubble {
+  background-color: #e3f2fd;
+} */
+
+.message-row.receiver .message-bubble {
+  background: #f5f5f5;
+  border: 1px solid #e0e0e0;
+}
+
+.time-status {
+  display: flex;
+  justify-content: flex-end; /* right-align */
+  align-items: center;
+  gap: 4px; /* small space between time and status */
+  font-size: 0.75rem;
+  color: gray;
+  margin-top: 4px;
+  cursor: pointer;
+}
+
+.timestamp{
+  color:darkslategray;
+  cursor: pointer;
+}
+
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+
+
+
+
+/* .........................................Login.jsx.............................................. */
+
 
 .login {
   background-color: white;
@@ -221,6 +384,20 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.error-status {
+  position: absolute;
+  width: 8rem;
+  height: 4rem;
+  text-align: center;
+  padding-top: 6px;
+  top: 1rem;
+  right: 1rem;
+  background-color: red;
+  color: white;
 }
 
 .login-form{
@@ -275,14 +452,44 @@
   color: #2C3E50;
 }
 
-/* AddFriend.jsx */
+/* .........................................NewChat.jsx.............................................. */
+
 
 .friend-ctn{
+  width: 450px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%
+  height: 100%;
+  padding-right: 0.5rem;
+  padding-left: 0.8rem;
+  border-right: 1px solid #ccc;
+  background-color: white;
+}
+
+.back-btn{
+  font-size: 1.2rem;
+  transition: background-color 0.2s ease;
+  border-radius: 50%;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.back-btn:hover {
+  background-color: #b1b5b9;
+
+}
+
+.newchat{
+  font-size: 1.2rem;
+}
+
+.addfriend-header{
+  margin: 1rem;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  gap: 1rem;
 }
 
 .add-friend{
@@ -300,18 +507,97 @@
 .addfriend-ctn{
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 50%;
-  width: 50%;
-  box-shadow: 0 0 10px rgba(0, 123, 255, 0.3);
+  height: 10%;
+  width: 100%;
+  position: relative;
+}
+
+.search-logo{
+  position: absolute;
+  font-size: 1.5rem;
+  left: 1rem;
+  top: 0.7rem;
 }
 
 .friend-input {
   height: 50px;
   border-radius: 26px;
   padding: 12px;
+  padding-left: 3rem;
   outline: 0;
   font-size: 15px;
   border: 2px solid rgb(26, 115, 232);
+}
+
+.user-ctn{
+  width: 25rem;
+  height: 3rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.user-ctn:hover{
+  background-color:  #f0f0f0;
+}
+
+/* .........................................Profile.jsx.............................................. */
+
+.profile {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  top: 0;
+  right: 0;
+  width: 35%;
+  height: 100%;
+  background-color: whitesmoke;
+  border-left: 1px solid #ccc;
+  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.1); 
+  z-index: 1001;
+  transform: translateX(100%);
+  transition: transform 0.5s ease-in;
+ overflow-y: auto; /* profile scrolls internally */
+  overflow-x: hidden;
+}
+
+.profile.open {
+    transform: translateX(0);
+}
+
+/* ............................................CreateGroup.jsx......................................... */
+
+.new-group-ctn {
+  position: relative;
+  width: 450px;
+  height: 100%;
+  border-right: 1px solid #ccc;
+  background-color: rgb(180, 174, 186);
+  padding: 1rem;
+}
+
+.cross-btn{
+  position: absolute;
+  left: 1rem;
+  top: 1.4rem;
+  font-size: 1.5rem;
+}
+
+.new-group{
+  position: absolute;
+  left: 4rem;
+  top: 1rem;
+  font-size: 1.5rem;
+}
+
+.user-input {
+  margin-top: 4rem;
+  width: 100%;
+  height: 2.3rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 0;
+  outline: none;
+  font-size: 1rem;
 }

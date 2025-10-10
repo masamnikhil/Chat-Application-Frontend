@@ -13,7 +13,6 @@ const SignUp = () => {
   });
   const[confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState({});
-
   const navigate = useNavigate();
 
   const validate = () => {
@@ -37,15 +36,16 @@ const SignUp = () => {
      const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      console.log(errors);
       return;
     }
-    console.log(errors);
     console.log(form);
-    const response = api.post("/auth/signup",JSON.stringify(form))
+    api.post("/auth/signup",JSON.stringify(form), { withCredentials: true })
     .then(res => {
         if(res.status === 201){
-          localStorage.setItem("token", res.data)
+          localStorage.setItem("token", res.data.accessToken)
           localStorage.setItem('username', form.username);
+          localStorage.setItem("userKey", res.data.userKey)
           navigate('/chat');
         }
     })
@@ -65,6 +65,7 @@ const SignUp = () => {
             onChange={handleChange}
             placeholder="create username"
           />
+          <span>{errors.username}</span>
           <input
             className='form-input'
             name='firstName'
@@ -73,6 +74,7 @@ const SignUp = () => {
             onChange={handleChange}
             placeholder="Enter your name"
           />
+          <span>{errors.firstName}</span>
           <input
             className='form-input'
             name='email'
@@ -81,6 +83,7 @@ const SignUp = () => {
             onChange={handleChange}
             placeholder="Enter your mail"
           />
+          <span>{errors.email}</span>
           <input
             className='form-input'
             name='password'
@@ -89,6 +92,7 @@ const SignUp = () => {
             onChange={handleChange}
             placeholder="create password"
           />
+          <span>{errors.password}</span>
           <input
             className='form-input'
             name='confirmpassword'
@@ -97,6 +101,7 @@ const SignUp = () => {
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="confirm password"
           />
+          <span>{errors.confirmpassword}</span>
           <input
             className='form-input'
             type="tel"
@@ -105,6 +110,7 @@ const SignUp = () => {
             onChange={handleChange}
             placeholder="Enter mobile number"
           />
+          <span>{errors.mobileNumber}</span>
         <button className = "submit-btn" type="submit">Next</button>
       </form>
     </div>

@@ -14,16 +14,22 @@ export const Login = () => {
         password: '',
     });
     const[showPassword, setShowPassword] = useState(false);
+    const[error, setError] = useState();
 
     const navigate = useNavigate();
 
     const handleSubmit = (e) => {
           e.preventDefault();
-        const response = api.post("/auth/login", JSON.stringify(user))
+        api.post("/auth/login", JSON.stringify(user), { withCredentials: true })
         .then( res => {
             if(res.status === 200){
-                localStorage.setItem("token", res.data);
-                localStorage.setItem("username", user.username)
+              if(res.data.status === "404"){
+                setError(res.data.message);
+                return;
+              }
+                localStorage.setItem("token", res.data.accessToken);
+                localStorage.setItem("userKey", res.data.userId);
+                localStorage.setItem("username", user.username);
                 navigate("/chat", {replace: true});
             }
             setUser({username: '', password: ''})
@@ -48,6 +54,7 @@ export const Login = () => {
   }, []);
   return (
     <div className='login'>
+      {error && <span className='error-status'>{error}</span>}
       <div className='heading'><SiImessage/></div>
       <form className = "login-form" onSubmit={handleSubmit}>
           <input
@@ -67,6 +74,10 @@ export const Login = () => {
             value={user.password}
             onChange={handleChange}
             placeholder="Enter your password"
+            onKeyDown={(e) => {
+              if(e.key === "Enter")
+                handleSubmit(e);
+            }}
           />
           <button  type="button" onClick={() => setShowPassword(prev => !prev)} className='password-btn'>{showPassword ? <FaUnlock className='handle-password'/> : <FaLock className='handle-password'/>}</button>
           </div>
